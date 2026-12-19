@@ -1,0 +1,24 @@
+package candidates
+
+import "net/netip"
+
+// IPv4 ranges used for built-in discovery. Explicit files replace this list.
+var Ranges = []string{
+	"173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+	"141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+	"197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+	"104.24.0.0/14", "172.64.0.0/13",
+}
+
+func InRanges(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	for _, r := range Ranges {
+		if netip.MustParsePrefix(r).Contains(a) {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>GoWay 线路优选 · CFST</title>
+<style>
+:root{color-scheme:light;--ink:#142e36;--muted:#506871;--rule:#dae4e5;--accent:#00755d}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f6;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:32px 24px 60px}
+header,.line,.actions,.title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #cedada}
+.logo{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:.08em}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em}
+h2{font-size:18px}
+p,small,time,.detail{color:var(--muted);font-size:14px}
+.title{margin:24px 0 4px}
+code{font:500 .97em/1.6 ui-monospace,Consolas,monospace}
+.hero,section{border:1px solid var(--rule);border-radius:16px;background:white;margin-top:20px;overflow:hidden}
+.pair{display:grid;grid-template-columns:1fr 1fr}
+.lead,.compare{padding:26px 28px}
+.lead{background:#12333c;color:white}
+.lead small{color:#b7d2d6}
+.tag{color:#126150;background:#dff5ee;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.lead .tag{color:#a1f7d7;background:#22514f}
+.lead code{font-size:clamp(21px,4vw,29px);letter-spacing:-.025em}
+.score{font-size:clamp(40px,6vw,54px);letter-spacing:-.05em;margin-right:8px;line-height:1.5}
+.stats{display:flex;gap:28px;border-top:1px solid #ffffff30;padding-top:13px}
+.stats b{display:block;font-size:17px}
+.compare h2{font-size:16px}
+.compare strong{font-size:18px}
+.series{margin-top:16px}
+.series strong{font-size:15px}
+meter{display:block;width:100%;height:9px;margin-top:6px;border:0;border-radius:6px;background:#e8eeef;overflow:hidden;appearance:none;--fill:#108769}
+meter.alt{--fill:#7d9ca8}
+meter::-webkit-meter-bar{background:#e8eeef;border:0;height:9px}
+meter::-webkit-meter-optimum-value{background:var(--fill)}
+meter::-moz-meter-bar{background:var(--fill)}
+.compare p{margin-top:16px}
+.actions{padding:16px 24px;border-top:1px solid var(--rule)}
+.actions code{overflow-wrap:anywhere;flex:1;min-width:180px;user-select:all}
+button{background:var(--accent);border:none;border-radius:8px;font:inherit;font-size:14px;font-weight:600;color:white;cursor:pointer;padding:9px 16px}
+button:hover{background:#03513f}
+section>.line{padding:18px 24px 14px}
+section>p{padding:14px 24px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:14px}
+th,td{padding:12px 14px;border-bottom:1px solid #e7eded}
+th{font-size:13px;font-weight:500;background:#f7fafa;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;padding-left:24px}
+td:last-child,th:last-child{padding-right:24px}
+.primary{background:#effaf6;color:#095b4c}
+.pos{display:inline-block;color:var(--muted);min-width:26px}
+.warn{color:#914409}
+@media(max-width:700px){
+ main{padding:16px 12px 36px}.pair{grid-template-columns:1fr}
+ .lead,.compare{padding:19px}.actions,section>.line,section>p{padding:14px 16px}
+ .stats{justify-content:space-between;gap:8px}
+ .actions code,button{flex-basis:100%}
+ table,tbody{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ tr{display:flex;flex-wrap:wrap;gap:10px 20px;padding:14px 16px;text-align:left;border-top:1px solid var(--rule)}
+ td,td:first-child,td:last-child{border:0;padding:0}
+ td:first-child{flex-basis:100%;font-size:16px}
+ td[data-key]::before{content:attr(data-key);display:block;color:var(--muted);font-size:12px}
+}
+@media print{body{background:white}button{display:none}.lead,.lead small,.lead .tag{color:var(--ink);background:white}tr,.hero{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b class="logo"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#00755d"/><path d="M7 20L15 12L18 15L24 9M18 9H24V15" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg> CFST</b>
+  {{if not .Started.IsZero}}<time>{{.Started.Format "2006-01-02 15:04:05 -07:00"}}</time>{{end}}
+</header>
+<div class="title"><h1>GoWay 线路优选</h1><span class="detail">握手通过 {{len .Candidates}} 个 · 入榜 {{len .Ranking}} 个</span></div>
+<p>{{if eq .Source "vps"}}本机经 Cloudflare 到 VPS 本机测速服务{{else}}本机经 Cloudflare 与 GoWay VPS 访问 {{.DownloadHost}}。结果包含 VPS 到下载源的传输。{{end}}</p>
+{{with .First}}
+<div class="hero">
+  <div class="pair">
+    <div class="lead">
+      <div class="line"><small>{{if eq .IP $.Baseline}}推荐沿用原 IP{{else}}本轮推荐 IP{{end}}</small>{{with index $.Colo .IP}}<span class="tag">{{.}}</span>{{end}}</div>
+      <code>{{.IP}}</code>
+      <div><b class="score">{{rate .Rate}}</b><small>MiB/s · {{$.Metric}}</small></div>
+      <div class="stats">
+        <div><small>P10</small><b>{{rate .P10}} MiB/s</b></div>
+        <div><small>累计断流</small><b>{{.Stalls}} 秒</b></div>
+        <div><small>完整复测</small><b>{{.Completed}} 轮</b></div>
+      </div>
+    </div>
+    <div class="compare">
+      {{with $.Compare}}
+      <div class="line"><h2>推荐与{{$.CompareLabel}}速率对比</h2><strong>{{$.Delta}}</strong></div>
+      <div class="series"><div class="line"><span>推荐　<code>{{$.First.IP}}</code></span><strong>{{rate $.First.Rate}} MiB/s</strong></div>
+        <meter aria-label="推荐线路速率" value="{{$.First.Rate}}" max="{{$.Scale}}"></meter></div>
+      <div class="series"><div class="line"><span>{{$.CompareLabel}}　<code>{{.IP}}</code></span><strong>{{rate .Rate}} MiB/s</strong></div>
+        <meter class="alt" aria-label="对照线路速率" value="{{.Rate}}" max="{{$.Scale}}"></meter></div>
+      <p>{{$.CompareLabel}}线路 P10 为 {{rate .P10}} MiB/s，累计断流 {{.Stalls}} 秒。</p>
+      {{else}}
+      <h2>对照数据不足</h2>
+      <p>{{if and $.Baseline (ne .IP $.Baseline)}}原用 IP <code>{{$.Baseline}}</code> 本轮未入榜，暂时无法计算速率变化。{{else}}本轮仅有一条线路入榜，可增加候选后再比较。{{end}}</p>
+      {{end}}
+    </div>
+  </div>
+  {{if $.Best}}<div class="actions"><code id="params">{{$.Best}}</code><button type="button" id="copy" aria-live="polite">复制 GoWay 参数</button></div>{{end}}
+</div>
+{{end}}
+<section>
+  <div class="line"><h2>本轮排名</h2><small>速率与 P10 单位为 MiB/s</small></div>
+  {{if .Ranking}}
+  <div class="scroll"><table aria-label="本轮排名">
+    <thead><tr><th>排名 / IP</th><th>机房</th><th>{{.Metric}}</th>{{if eq .Mode "both"}}<th>下载</th><th>上传</th>{{end}}<th>P10</th><th>断流</th><th>握手</th></tr></thead>
+    <tbody>
+    {{range $i,$row:=.Ranking}}
+      <tr{{if eq $i 0}} class="primary"{{end}}>
+        <td><span class="pos">{{position $i}}</span><code>{{.IP}}</code> {{if eq .IP $.Baseline}}<span class="tag">原用</span>{{end}}</td>
+        <td data-key="机房">{{with index $.Colo .IP}}{{.}}{{else}}—{{end}}</td>
+        <td data-key="{{$.Metric}}"><b>{{rate .Rate}}</b></td>
+        {{if eq $.Mode "both"}}<td data-key="下载">{{rate .Down.Rate}}</td><td data-key="上传">{{rate .Up.Rate}}</td>{{end}}
+        <td data-key="P10">{{rate .P10}}</td>
+        <td data-key="断流"{{if .Stalls}} class="warn"{{end}}>{{.Stalls}} 秒</td>
+        <td data-key="握手">{{millis .Latency}} ms</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  <p>按多轮速率中位数分组。组内速率差在 5% 以内时，优先看 P10 和断流。P10 反映低速时段的表现，越高越好。</p>
+  {{else}}<p>没有通过完整复测的 IP，本轮没有推荐结果。</p>{{end}}
+</section>
+<section>
+  <div class="line"><h2>近 7 天记录</h2><small>同一测速配置 · 速率单位为 MiB/s</small></div>
+  {{if .History}}
+  <div class="scroll"><table aria-label="近 7 天记录">
+    <thead><tr><th>IP</th><th>批次</th><th>速率中位数</th><th>P10</th><th>晚高峰批次</th><th>晚高峰中位数</th><th>最近一次</th></tr></thead>
+    <tbody>
+      {{range .History}}
+      <tr><td><code>{{.IP}}</code></td><td data-key="批次">{{.Samples}}</td><td data-key="速率中位数">{{rate .Median}}</td><td data-key="P10">{{rate .P10}}</td>
+      <td data-key="晚高峰批次">{{.PeakSamples}}</td><td data-key="晚高峰中位数">{{if .PeakSamples}}{{rate .PeakMedian}}{{else}}—{{end}}</td>
+      <td data-key="最近一次">{{.LastSeen.Format "01-02 15:04"}}</td></tr>
+      {{end}}
+    </tbody>
+  </table></div>
+  <p>晚高峰按本地时间 19:00–23:59 统计。历史数据只用于挑选复测候选，本轮排名仅采用本次数据。</p>
+  {{else}}<p>暂无同一配置的历史记录。积累多次测试后可对照晚高峰表现。</p>{{end}}
+</section>
+</main>
+{{if and .First .Best}}
+<script>
+const copyButton = document.getElementById("copy");
+copyButton.addEventListener("click", async () => {
+  const params = document.getElementById("params");
+  try {
+    await navigator.clipboard.writeText(params.textContent);
+    copyButton.textContent = "已复制";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(params);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copyButton.textContent = "已选中，请手动复制";
+  }
+});
+</script>
+{{end}}
+</body>
+</html>

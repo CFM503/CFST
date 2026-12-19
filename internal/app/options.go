@@ -1,26 +1,20 @@
-package main
+package app
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"net"
-	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
-	"cfst/internal/candidates"
 	"cfst/internal/edge"
 	"cfst/internal/measure"
 	"cfst/internal/tunnel"
@@ -38,6 +32,9 @@ type localSettings struct {
 	Compare  string `json:"compare"`
 }
 type options struct {
+	useHistory                                      bool
+	neighbors                                       int
+	preferred                                       []string
 	compareIP                                       string
 	baseline                                        string
 	edge                                            edge.Config
@@ -47,116 +44,6 @@ type options struct {
 	file, out, mode                                 string
 	count, pool, top, rounds, quick, duration, warm int
 	seed                                            int64
-}
-
-func dispatch(args []string) (bool, int) {
-	command := "pick"
-	// Double-click / absolute path invocations should use the private settings
-	// beside the executable, even when launched from another working directory.
-	if len(args) == 0 {
-		if exe, err := os.Executable(); err == nil {
-			dir := filepath.Dir(exe)
-			if _, err := os.Stat(filepath.Join(dir, settingsFile)); err == nil {
-				if err := os.Chdir(dir); err != nil {
-					fmt.Fprintln(os.Stderr, err)
-					return true, 1
-				}
-			}
-		}
-	}
-	if len(args) > 0 {
-		switch args[0] {
-		case "pick", "check", "serve":
-			command, args = args[0], args[1:]
-		case "legacy":
-			os.Args = append([]string{os.Args[0]}, args[1:]...)
-			return false, 0
-		case "help", "-h", "--help":
-			fmt.Printf("CFST %s · GoWay 线路优选\n  pick    通过 GoWay 实测候选 IP（默认）\n  check   仅验证 WS / WSS 升级\n  serve   在 VPS 上运行双向测速服务\n  legacy  旧版边缘测速、Web 和 daemon\n各命令可加 -h 查看参数。\n", AppVersion)
-			return true, 0
-		default:
-			if legacyFlags(args) {
-				return false, 0
-			}
-		}
-	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-	var err error
-	if command == "serve" {
-		err = serveOrigin(ctx, args)
-	} else {
-		var o options
-		o, err = readOptions(command == "check", args)
-		if err == nil {
-			err = o.run(ctx)
-		}
-	}
-	if errors.Is(err, flag.ErrHelp) {
-		return true, 0
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "CFST:", err)
-		return true, 1
-	}
-	return true, 0
-}
-
-// Legacy mode has a separate scoring model. In particular, never send a
-// GoWay WS target or a new pick option to the historical edge download test.
-func legacyFlags(args []string) bool {
-	legacy := false
-	for i, arg := range args {
-		if !strings.HasPrefix(arg, "-") {
-			continue
-		}
-		name, val, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if !inline && i+1 < len(args) {
-			val = args[i+1]
-		}
-		switch name {
-		case "fakehost", "up", "key-file", "bin", "origin", "pool", "top", "rounds", "warmup", "cipher", "open", "no-mux", "mux-window":
-			return false
-		case "goway":
-			if strings.HasPrefix(val, "ws://") || strings.HasPrefix(val, "wss://") {
-				return false
-			}
-			legacy = true
-		case "profile", "sni", "p", "wsshost", "wsspath", "preset", "daemon", "web", "version", "v", "y", "all", "filter", "dn", "topn", "dlc", "st", "u", "o":
-			legacy = true
-		case "mode":
-			legacy = legacy || val == "normal" || val == "peak"
-		}
-	}
-	return legacy
-}
-
-func serveOrigin(ctx context.Context, args []string) error {
-	f := flag.NewFlagSet("cfst serve", flag.ContinueOnError)
-	listen := f.String("listen", "127.0.0.1:18443", "监听 VPS 本机地址，仅接受来源为本机的连接")
-	if err := f.Parse(args); err != nil {
-		return err
-	}
-	if f.NArg() != 0 {
-		return errors.New("serve 只接受 -listen IP:端口")
-	}
-	handler, err := measure.Handler()
-	if err != nil {
-		return err
-	}
-	l, err := net.Listen("tcp", *listen)
-	if err != nil {
-		return err
-	}
-	defer l.Close()
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 180 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 16 << 10}
-	stop := context.AfterFunc(ctx, func() { srv.Close() })
-	defer stop()
-	fmt.Printf("CFST VPS 双向测速服务 %s，仅接受本机来源。按 Ctrl+C 停止。\n", l.Addr())
-	if err = srv.Serve(l); errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
-	return err
 }
 
 func readOptions(check bool, args []string) (options, error) {
@@ -191,6 +78,8 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 	var keyFile string
 	var open bool
 	if !check {
+		f.BoolVar(&o.useHistory, "history", true, "优先复测近 7 天相同线路的高速 IP")
+		f.IntVar(&o.neighbors, "neighbors", 3, "快测预算中用于高速 /20 网段的名额，0 关闭")
 		f.StringVar(&o.client.Binary, "bin", settings.Binary, "GoWay 客户端可执行文件")
 		f.StringVar(&keyFile, "key-file", "", "GoWay 密钥文件，默认读取 CFST_GOWAY_KEY 或 .cfst.key")
 		f.BoolVar(&open, "open", false, "仅用于服务端明确允许无密钥的情况")
@@ -312,6 +201,9 @@ func (o *options) validate(raw string) error {
 	if o.check {
 		return nil
 	}
+	if o.neighbors < 0 || o.neighbors > 64 {
+		return errors.New("-neighbors 范围为 0–64")
+	}
 	if o.warm < 0 || o.warm > 30 || o.quick < 1 || o.duration < 1 || o.duration > measure.MaxSeconds-o.warm || o.quick > measure.MaxSeconds-o.warm || o.pool < 0 || o.top < 1 || o.rounds < 1 || o.rounds > 30 || o.out == "" || o.target.Timeout <= 0 || o.target.Timeout > time.Minute {
 		return errors.New("请检查测试规模和时长，轮数 1–30，单次含预热最长 120 秒，超时不超过 1 分钟")
 	}
@@ -350,50 +242,6 @@ func (o *options) validate(raw string) error {
 		return errors.New("-mode 支持 down、up 或 both")
 	}
 	return nil
-}
-
-func (o options) run(ctx context.Context) error {
-	ranges := CloudflareIPv4Ranges
-	if o.compareIP != "" {
-		ranges = append([]string{o.compareIP}, ranges...)
-	}
-	ips, err := candidates.Generate(ranges, o.baseline, o.file, o.count, o.seed)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("CFST %s  |  %s  |  %d 个候选  |  seed %d\n", AppVersion, o.up(o.baseline), len(ips), o.seed)
-	if !o.check {
-		pool := len(ips)
-		if o.pool > 0 {
-			pool = min(pool, o.pool)
-		}
-		top := min(pool, o.top)
-		seconds := top * o.rounds * (o.duration + o.warm)
-		if pool > top {
-			seconds += pool * (o.quick + o.warm)
-		}
-		if o.mode == "both" {
-			seconds *= 2
-		}
-		fmt.Printf("并发握手 %d，串行测速最多 %d 个，深测 %d 个 × %d 轮 × %ds，预热 %ds。\n", o.edge.Concurrency, pool, top, o.rounds, o.duration, o.warm)
-		fmt.Printf("满额传输 %d 秒（另计连接和重试），若均速 30 MiB/s 则约 %.1f GiB。按 Ctrl+C 停止。\n", seconds, float64(seconds)*30/1024)
-	}
-	nodes, err := edge.Discover(ctx, o.edge, ips, func(n, ok int) {
-		if n%16 == 0 || n == len(ips) {
-			fmt.Printf("握手 %d/%d，通过 %d\n", n, len(ips), ok)
-		}
-	})
-	if err != nil {
-		return err
-	}
-	if o.check {
-		for _, n := range edge.Select(nodes, o.baseline, 0) {
-			fmt.Printf("%-15s  %-4s  %6d ms\n", n.IP, n.Colo, n.Latency.Milliseconds())
-		}
-		fmt.Println("仅 WebSocket 握手通过，未验证 GoWay 认证或吞吐。")
-		return nil
-	}
-	return o.compare(ctx, nodes)
 }
 
 func (o options) up(ip string) string {

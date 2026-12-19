@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -51,8 +51,8 @@ func TestPickDefaultsAndKey(t *testing.T) {
 			t.Errorf("accepted %v", bad)
 		}
 	}
-	if legacyFlags([]string{"-max", "1"}) || legacyFlags([]string{"-goway", "ws://192.0.2.1:2052"}) || !legacyFlags([]string{"-daemon", "-goway", "gateway.example/pyway"}) {
-		t.Fatal("unsafe command routing")
+	if Run(context.Background(), []string{"legacy"}) == nil {
+		t.Fatal("legacy command dispatched to network")
 	}
 }
 
