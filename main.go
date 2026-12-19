@@ -1,6 +1,6 @@
 // ============================================================================
 // CFST - Cloudflare Route Quality Probe & Long-Term Stability Analyzer
-// Version: v2.4.5
+// Historical edge probes and Web UI. GoWay tunnel selection starts in pick.go.
 // ============================================================================
 
 package main
@@ -36,7 +36,7 @@ import (
 // ============================================================================
 // APPLICATION METADATA & VERSION
 // ============================================================================
-const AppVersion = "2.6.1"
+const AppVersion = "3.0.0"
 
 // ============================================================================
 // EMBEDDED WEB UI ASSETS (Self-contained, zero external files needed)
@@ -7929,6 +7929,13 @@ func runInteractiveWizardWithIO(cfg *Config, r io.Reader, w io.Writer, lastCfgPa
 // SECTION: MAIN ENTRYPOINT & CLI PARSING (from main.go)
 // ============================================================================
 func main() {
+	if handled, code := dispatch(os.Args[1:]); handled {
+		os.Exit(code)
+	}
+	legacyMain()
+}
+
+func legacyMain() {
 	cfg := DefaultConfig()
 
 	flag.IntVar(&cfg.Port, "p", cfg.Port, "Target port")

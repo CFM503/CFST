@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.0.0 (2026-12-20)
+
+- 新增默认的 `pick` 命令。按实际 WS 或 WSS 参数验证握手，通过独立的 GoWay 客户端和固定目标 IP 的本地中继测速，核对转发字节数。
+- 新增 `check` 和 `serve`。后者用于在 VPS 本机接收上传并生成下载数据，外部 HTTPS 下载模式单独标注出口段。
+- 引入按机房、网段分层的候选集，保留基准，串行预热、快测和轮换复测。按持续吞吐中位数分组，速度接近时比较 P10 和断流。
+- 各批次独立输出原始数据、排名和 GoWay 连接参数。无有效结果时不生成推荐，旧版命令保留在 `legacy` 下。
+
 ## v2.6.1 (2026-11-14)
 
 ### Fix: Two-Level `Colo -> /20` Stratification, Hot `/20` Subnet Fission & Trans-Pacific WSS Anti-Starvation

@@ -61,6 +61,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist
           go build -ldflags="-s -w" -o dist\CFST-windows-amd64.exe .
 
+      - name: Build Linux x64 VPS binary
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: go build -trimpath -ldflags="-s -w" -o dist/cfst-linux-amd64 .
+
       - name: Extract Release Notes from CHANGELOG.md
         run: python .github/extract_release_notes.py "${{ github.ref_name }}"
 
@@ -69,5 +76,7 @@ jobs:
         with:
           name: CFST ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
-          files: dist/CFST-windows-amd64.exe
+          files: |
+            dist/CFST-windows-amd64.exe
+            dist/cfst-linux-amd64
           generate_release_notes: true
