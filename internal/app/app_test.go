@@ -30,8 +30,14 @@ func TestPickDefaultsAndKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.edge.TLS || o.client.TLS || o.client.Path != "/" || o.client.FakeHost != settings.FakeHost || o.edge.Port != 2052 || o.client.Key != "test-only" || o.mode != "down" || o.target.URL != externalDownload || o.rounds != 3 || o.warm != 2 || o.duration != 10 || o.top != 4 || o.pool != 12 || o.count != 96 {
+	if o.edge.TLS || o.client.TLS || o.client.Path != "/" || o.client.FakeHost != settings.FakeHost || o.edge.Port != 2052 || o.client.Key != "test-only" || o.mode != "down" || o.target.URL != externalDownload {
 		t.Fatal("unexpected default profile")
+	}
+	if o.count != 128 || o.pool != 24 || o.neighbors != 6 || o.reserve() != 6 || o.top != 6 {
+		t.Fatalf("unexpected defaults: max=%d pool=%d neighbors=%d reserved=%d top=%d", o.count, o.pool, o.neighbors, o.reserve(), o.top)
+	}
+	if o.quick != 3 || o.rounds != 3 || o.warm != 2 || o.duration != 10 {
+		t.Fatal("unexpected measurement timing")
 	}
 	key := filepath.Join(t.TempDir(), "key")
 	if err = os.WriteFile(key, []byte("\ufeffanother-test\r\n"), 0600); err != nil {

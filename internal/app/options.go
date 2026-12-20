@@ -71,7 +71,7 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 	f.StringVar(&o.edge.FakeHost, "fakehost", settings.FakeHost, "当前 GoWay -fakehost 域名")
 	f.DurationVar(&o.edge.Timeout, "handshake", 5*time.Second, "单次握手超时")
 	f.IntVar(&o.edge.Concurrency, "sc", 6, "同时握手数")
-	f.IntVar(&o.count, "max", 96, "含基准 IP 的握手数量，1 仅测基准，0 覆盖全部 /24")
+	f.IntVar(&o.count, "max", 128, "含基准 IP 的握手数量，1 仅测基准，0 覆盖全部 /24")
 	f.StringVar(&o.file, "f", "", "仅从文件读取候选 IPv4 或 CIDR，额外保留基准 IP")
 	f.StringVar(&o.compareIP, "compare", settings.Compare, "额外优先复测的 IPv4，指定 -f 时忽略")
 	f.Int64Var(&o.seed, "seed", time.Now().UnixNano(), "候选抽样种子")
@@ -79,7 +79,7 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 	var open bool
 	if !check {
 		f.BoolVar(&o.useHistory, "history", true, "优先复测近 7 天相同线路的高速 IP")
-		f.IntVar(&o.neighbors, "neighbors", 3, "快测预算中用于高速 /20 网段的名额，0 关闭")
+		f.IntVar(&o.neighbors, "neighbors", 6, "快测预算中用于高速 /20 网段的名额，0 关闭")
 		f.StringVar(&o.client.Binary, "bin", settings.Binary, "GoWay 客户端可执行文件")
 		f.StringVar(&keyFile, "key-file", "", "GoWay 密钥文件，默认读取 CFST_GOWAY_KEY 或 .cfst.key")
 		f.BoolVar(&open, "open", false, "仅用于服务端明确允许无密钥的情况")
@@ -90,8 +90,8 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 		f.StringVar(&o.target.URL, "url", "", "隧道出口后的 HTTPS 下载源（默认 OVH），与 -origin 互斥")
 		f.StringVar(&o.mode, "mode", "", "up / down / both，VPS 服务默认 both，外部下载源只测 down")
 		f.DurationVar(&o.target.Timeout, "timeout", 12*time.Second, "隧道建立与响应超时")
-		f.IntVar(&o.pool, "pool", 12, "进入串行快测的 IP 数，0 全选")
-		f.IntVar(&o.top, "top", 4, "含基准 IP 的深测名额")
+		f.IntVar(&o.pool, "pool", 24, "进入串行快测的 IP 数，0 全选")
+		f.IntVar(&o.top, "top", 6, "含基准 IP 的深测名额")
 		f.IntVar(&o.quick, "qd", 3, "每个方向快测秒数")
 		f.IntVar(&o.duration, "dt", 10, "每个方向每轮深测秒数")
 		f.IntVar(&o.warm, "warmup", 2, "每次传输不计入统计的预热秒数")

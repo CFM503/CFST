@@ -14,7 +14,7 @@ import (
 	"cfst/internal/measure"
 )
 
-const Version = "4.0.0"
+const Version = "4.0.1"
 
 // Run selects a command before opening any files containing credentials.
 func Run(ctx context.Context, args []string) error {
