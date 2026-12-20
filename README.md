@@ -1,6 +1,6 @@
-# CFST v4 开发版 · 为 GoWay 选择 Cloudflare IP
+# CFST v4.0.0 · 为 GoWay 选择 Cloudflare IP
 
-已发布的稳定版见 [v3.0.0](https://github.com/CFM503/CFST/releases/tag/v3.0.0)。v4 只保留 GoWay 实测流程，沿用 v3 的本机配置、密钥文件和测速结果格式。旧版独立 HTTP 综合评分、Web 控制台和 daemon 请使用 [v3 的 legacy 命令](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)。
+[下载 v4.0.0（Windows / Linux x64）](https://github.com/CFM503/CFST/releases/tag/v4.0.0)。v4 沿用 v3 的本机配置、密钥文件和测速结果格式。旧版独立 HTTP 综合评分、Web 控制台和 daemon 请使用 [v3 的 legacy 命令](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)。
 
 CFST 用真实 GoWay 客户端比较候选 IP。它固定协议、端口、路径、Host、密钥和下载源，只替换 Cloudflare 入口。结果包括可以直接填回 GoWay 的连接参数、排名表和逐轮记录。程序不会改写正在运行的代理。
 
@@ -9,7 +9,7 @@ CFST 用真实 GoWay 客户端比较候选 IP。它固定协议、端口、路�
 需要 Go 1.21 或更高版本来编译 CFST。已有可执行文件时可跳过编译。实测需要支持 `-up`、`-fakehost`、`-mux-sessions` 和本机 SOCKS5 代理的 [GoWay 客户端](https://github.com/CFM503/way)。
 
 ```powershell
-go build -trimpath -o .\CFST-v4-dev.exe .
+go build -trimpath -o .\CFST-windows-amd64.exe .
 ```
 
 在运行目录创建 `.cfst.local.json`，把示例 IP、域名、路径替换成自己的连接配置。端口写在 `up` 中，路径留空按 GoWay 的默认值 `/` 处理。
@@ -26,19 +26,19 @@ go build -trimpath -o .\CFST-v4-dev.exe .
 
 ```powershell
 # 默认优选
-.\CFST-v4-dev.exe
+.\CFST-windows-amd64.exe
 
 # 仅验证当前 IP 的 WebSocket 升级，不启动 GoWay，不需要密钥
-.\CFST-v4-dev.exe check -max 1
+.\CFST-windows-amd64.exe check -max 1
 
 # 只测当前 IP 的实际下载，预热 2 秒后测 5 秒
-.\CFST-v4-dev.exe pick -max 1 -dt 5 -rounds 1
+.\CFST-windows-amd64.exe pick -max 1 -dt 5 -rounds 1
 
 # 指定一小批 IP 逐个深测，保留原 IP，最多 8 个
-.\CFST-v4-dev.exe pick -f shortlist.txt -max 8 -top 8
+.\CFST-windows-amd64.exe pick -f shortlist.txt -max 8 -top 8
 
 # 查看所有选项
-.\CFST-v4-dev.exe pick -h
+.\CFST-windows-amd64.exe pick -h
 ```
 
 无参数启动时优先读取可执行文件旁的配置和密钥，其他情况下从当前工作目录读取。两者均已加入 Git 忽略。只在可信目录运行，确认 `binary` 指向自己的客户端。当前 GoWay 通过子进程参数 `-k` 接收密钥，本机有进程查看权限的用户可能看到它。CFST 不在结果或控制台中输出密钥。
@@ -77,7 +77,7 @@ chmod +x ./cfst-linux-amd64
 在本机运行以下命令，或把 `"origin": "192.0.2.20:18443"` 写入本机 JSON，之后无参数启动即使用该目标。
 
 ```powershell
-.\CFST-v4-dev.exe pick -origin 192.0.2.20:18443 -mode both
+.\CFST-windows-amd64.exe pick -origin 192.0.2.20:18443 -mode both
 ```
 
 `serve` 默认只监听 `127.0.0.1:18443`。如果 GoWay 服务端已允许本机目标，客户端可用 `-origin 127.0.0.1:18443`。GoWay 服务端默认拦截回环和局域网请求。CFST 不修改服务端的访问策略。若 VPS 经过 NAT 且服务端拒绝访问本机，可沿用外部 HTTPS 下载模式。
