@@ -1,6 +1,6 @@
 # CFST v4.1.0 · 为 GoWay 选择 Cloudflare IP
 
-v4.1.0 提供本机 Web 控制台和命令行两种入口，沿用 v3 的本机配置、密钥文件和测速结果格式。[已发布版本（Windows / Linux x64）](https://github.com/CFM503/CFST/releases) · [v3 的旧版边缘测速与 daemon](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)
+v4.1.0 提供本机 Web 控制台和命令行两种入口，沿用 v3 的本机配置、密钥文件和测速结果格式。[下载 v4.1.0（Windows / Linux x64）](https://github.com/CFM503/CFST/releases/tag/v4.1.0) · [v3 的旧版边缘测速与 daemon](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)
 
 CFST 用真实 GoWay 客户端比较候选 IP。它固定协议、端口、路径、Host、密钥和下载源，只替换 Cloudflare 入口。结果包括可以直接填回 GoWay 的连接参数、排名表和逐轮记录。程序不会改写正在运行的代理。
 
