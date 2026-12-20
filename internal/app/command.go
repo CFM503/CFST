@@ -14,7 +14,7 @@ import (
 	"cfst/internal/measure"
 )
 
-const Version = "4.0.1"
+const Version = "4.1.0"
 
 // Run selects a command before opening any files containing credentials.
 func Run(ctx context.Context, args []string) error {
@@ -38,16 +38,18 @@ func Run(ctx context.Context, args []string) error {
 			fmt.Println("CFST v" + Version)
 			return nil
 		case "help", "-h", "--help":
-			fmt.Printf("CFST v%s · GoWay 线路优选\n  pick    真实 GoWay 隧道测速（默认）\n  check   检查 WS / WSS 握手\n  report  从已有 run.json 生成本地 HTML 报告\n  serve   在 VPS 上提供双向测速\n各命令可加 -h 查看参数。\n", Version)
+			fmt.Printf("CFST v%s · GoWay 线路优选\n  pick    真实 GoWay 隧道测速（默认）\n  web     本机 Web 控制台（127.0.0.1:9198）\n  check   检查 WS / WSS 握手\n  report  从已有 run.json 生成本地 HTML 报告\n  serve   在 VPS 上提供双向测速\n各命令可加 -h 查看参数。\n", Version)
 			return nil
+		case "web", "-web", "--web":
+			return serveWeb(ctx, args[1:])
 		case "serve":
 			return serveOrigin(ctx, args[1:])
 		case "report":
 			return renderExisting(args[1:])
 		case "pick", "check":
 			command, args = args[0], args[1:]
-		case "legacy", "-web", "-daemon":
-			return errors.New("旧版边缘测速、Web UI 与 daemon 由 v3.0.0 提供。v4 请用 pick 测速或 report 查看结果")
+		case "legacy", "-daemon":
+			return errors.New("旧版边缘测速与 daemon 由 v3.0.0 提供。v4 请用 web 打开控制台或 pick 测速")
 		}
 	}
 	o, err := readOptions(command == "check", args)

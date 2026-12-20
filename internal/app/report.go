@@ -121,7 +121,7 @@ func (o options) export(dir string, r report) error {
 
 	var choices []string
 	for _, row := range r.Ranking {
-		choices = append(choices, fmt.Sprintf("-up %s -fakehost %s", o.up(row.IP), o.edge.FakeHost))
+		choices = append(choices, o.goWayParams(row.IP))
 	}
 	fmt.Println("GoWay 连接参数（保留原密钥和其他设置）", choices[0])
 	if err := os.WriteFile(filepath.Join(dir, "best.txt"), []byte(choices[0]+"\n"), 0600); err != nil {
@@ -194,17 +194,49 @@ func renderExisting(args []string) error {
 	if r.Started.IsZero() && len(base) >= 15 {
 		r.Started, _ = time.ParseInLocation("20060102-150405", base[:15], time.Local)
 	}
-	// Accept only CFST's two non-secret options from older best.txt files.
 	best := ""
-	if b, e := os.ReadFile(filepath.Join(dir, "best.txt")); e == nil {
-		p := strings.Fields(string(b))
-		if len(p) == 4 && p[0] == "-up" && p[2] == "-fakehost" {
-			o := options{check: true}
-			o.edge = edge.Config{FakeHost: p[3], Concurrency: 1, Timeout: time.Second}
-			if o.validate(p[1]) == nil && o.baseline == r.Ranking[0].IP {
-				best = fmt.Sprintf("-up %s -fakehost %s", o.up(o.baseline), o.edge.FakeHost)
-			}
-		}
+	if o, ok := bestOptions(dir, r.Ranking[0].IP); ok {
+		best = o.goWayParams(o.baseline)
 	}
 	return r.html(dir, best)
+}
+
+func (o options) goWayParams(ip string) string {
+	return fmt.Sprintf("-up %s -fakehost %s", o.up(ip), o.edge.FakeHost)
+}
+
+// Recover only CFST's two public options. The saved winner must match this
+// batch before using its protocol, port, path and Host for other ranked IPs.
+func bestOptions(dir, winner string) (options, bool) {
+	p := strings.Fields(string(resultBytes(filepath.Join(dir, "best.txt"), 16<<10)))
+	if len(p) != 4 || p[0] != "-up" || p[2] != "-fakehost" {
+		return options{}, false
+	}
+	o := options{check: true, edge: edge.Config{FakeHost: p[3], Concurrency: 1, Timeout: time.Second}}
+	if o.validate(p[1]) != nil || o.baseline != winner {
+		return options{}, false
+	}
+	return o, true
+}
+
+// Ignore missing, oversized or linked files while reading saved results.
+func resultBytes(path string, limit int64) []byte {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+		return nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return nil
+	}
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil || int64(len(data)) > limit {
+		return nil
+	}
+	return data
 }

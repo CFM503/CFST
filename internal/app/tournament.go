@@ -57,6 +57,10 @@ func (o options) transfer(ctx context.Context, ip string, upload bool, seconds i
 	}
 	defer session.Close()
 	u0, d0 := session.Bytes()
+	if o.live != nil {
+		stop := o.live.watch(ip, upload, session.Bytes)
+		defer stop()
+	}
 	sample, n, err := o.target.Run(ctx, session.DialContext, upload, o.warm, seconds)
 	if err != nil {
 		return ranking.Sample{}, 0, err
@@ -80,13 +84,14 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 	for _, c := range pool {
 		byIP[c.IP] = c
 	}
-	run := func(c edge.Candidate, round, seconds int, result *ranking.Result) error {
+	run := func(c edge.Candidate, round, seconds, index int, result *ranking.Result) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		fmt.Printf("%-15s %-4s  ", c.IP, c.Colo)
 		var a attempt
 		for retries := 0; ; retries++ {
+			o.live.begin(c, round, index, len(pool), o.rounds)
 			a = probe(ctx, c.IP, round, seconds)
 			r.Attempts = append(r.Attempts, a)
 			if err := ctx.Err(); err != nil {
@@ -99,6 +104,7 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 				return fmt.Errorf("下载源持续限流，至少等待 %s 后重新测试，当前结果不排名", a.RetryAfter)
 			}
 			delay := max(a.RetryAfter, time.Duration(1<<retries)*5*time.Second)
+			o.live.retry()
 			fmt.Printf("测速源限流，等待 %s 后重测同一 IP… ", delay)
 			select {
 			case <-ctx.Done():
@@ -106,6 +112,7 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 			case <-time.After(delay):
 			}
 		}
+		o.live.finish(a)
 		result.IP, result.Latency = c.IP, c.Latency
 		if a.Failure != "" {
 			result.Failures++
@@ -128,7 +135,7 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 		quick := make([]ranking.Result, len(pool))
 		split := len(pool) - min(o.reserve(), len(pool)-o.top)
 		for i, c := range pool[:split] {
-			if err := run(c, 0, o.quick, &quick[i]); err != nil {
+			if err := run(c, 0, o.quick, i, &quick[i]); err != nil {
 				return err
 			}
 		}
@@ -142,7 +149,7 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 			for i := split; i < len(pool); i++ {
 				c := pool[i]
 				byIP[c.IP] = c
-				if err := run(c, 0, o.quick, &quick[i]); err != nil {
+				if err := run(c, 0, o.quick, i, &quick[i]); err != nil {
 					return err
 				}
 			}
@@ -176,7 +183,7 @@ func (o options) testCandidates(ctx context.Context, r *report, probe probeRound
 		for i := range pool {
 			// Rotate the starting position to spread time-of-day drift.
 			pos := (i + round - 1) % len(pool)
-			if err := run(pool[pos], round, o.duration, &full[pos]); err != nil {
+			if err := run(pool[pos], round, o.duration, i, &full[pos]); err != nil {
 				return err
 			}
 		}

@@ -22,6 +22,7 @@ import (
 
 const settingsFile = ".cfst.local.json"
 const externalDownload = "https://proof.ovh.net/files/1Gb.dat"
+const resultsDir = "cfst-results"
 
 type localSettings struct {
 	Up       string `json:"up"`
@@ -32,6 +33,7 @@ type localSettings struct {
 	Compare  string `json:"compare"`
 }
 type options struct {
+	live                                            *liveProgress
 	useHistory                                      bool
 	neighbors                                       int
 	preferred                                       []string
@@ -46,21 +48,40 @@ type options struct {
 	seed                                            int64
 }
 
-func readOptions(check bool, args []string) (options, error) {
-	var o options
+func readLocalSettings() (localSettings, error) {
 	var settings localSettings
 	if b, err := os.ReadFile(settingsFile); err == nil {
 		if json.Unmarshal(b, &settings) != nil {
-			return o, fmt.Errorf("%s 格式错误", settingsFile)
+			return localSettings{}, fmt.Errorf("%s 格式错误", settingsFile)
 		}
 	} else if !os.IsNotExist(err) {
-		return o, err
+		return localSettings{}, err
+	}
+	return settings, nil
+}
+
+func readOptions(check bool, args []string) (options, error) {
+	settings, err := readLocalSettings()
+	if err != nil {
+		return options{}, err
 	}
 	return parseOptions(check, args, settings)
 }
 
+func defaultOptions(settings localSettings) options {
+	return options{
+		count: 128, pool: 24, neighbors: 6, top: 6, rounds: 3,
+		quick: 3, duration: 10, warm: 2, useHistory: true,
+		edge:   edge.Config{Concurrency: 6, Timeout: 5 * time.Second, FakeHost: settings.FakeHost},
+		client: tunnel.Config{Binary: settings.Binary, Cipher: settings.Cipher},
+		target: measure.Target{Origin: settings.Origin, Timeout: 12 * time.Second},
+		out:    resultsDir, seed: time.Now().UnixNano(), compareIP: settings.Compare,
+	}
+}
+
 func parseOptions(check bool, args []string, settings localSettings) (options, error) {
-	o := options{check: check}
+	o := defaultOptions(settings)
+	o.check = check
 	f := flag.NewFlagSet("cfst pick", flag.ContinueOnError)
 	if check {
 		f.Init("cfst check", flag.ContinueOnError)
@@ -69,17 +90,17 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 	f.StringVar(&up, "up", settings.Up, "当前 ws://IPv4:端口[/路径] 或 wss://IPv4:端口[/路径]")
 	f.StringVar(&up, "goway", settings.Up, "与 -up 相同")
 	f.StringVar(&o.edge.FakeHost, "fakehost", settings.FakeHost, "当前 GoWay -fakehost 域名")
-	f.DurationVar(&o.edge.Timeout, "handshake", 5*time.Second, "单次握手超时")
-	f.IntVar(&o.edge.Concurrency, "sc", 6, "同时握手数")
-	f.IntVar(&o.count, "max", 128, "含基准 IP 的握手数量，1 仅测基准，0 覆盖全部 /24")
+	f.DurationVar(&o.edge.Timeout, "handshake", o.edge.Timeout, "单次握手超时")
+	f.IntVar(&o.edge.Concurrency, "sc", o.edge.Concurrency, "同时握手数")
+	f.IntVar(&o.count, "max", o.count, "含基准 IP 的握手数量，1 仅测基准，0 覆盖全部 /24")
 	f.StringVar(&o.file, "f", "", "仅从文件读取候选 IPv4 或 CIDR，额外保留基准 IP")
 	f.StringVar(&o.compareIP, "compare", settings.Compare, "额外优先复测的 IPv4，指定 -f 时忽略")
-	f.Int64Var(&o.seed, "seed", time.Now().UnixNano(), "候选抽样种子")
+	f.Int64Var(&o.seed, "seed", o.seed, "候选抽样种子")
 	var keyFile string
 	var open bool
 	if !check {
-		f.BoolVar(&o.useHistory, "history", true, "优先复测近 7 天相同线路的高速 IP")
-		f.IntVar(&o.neighbors, "neighbors", 6, "快测预算中用于高速 /20 网段的名额，0 关闭")
+		f.BoolVar(&o.useHistory, "history", o.useHistory, "优先复测近 7 天相同线路的高速 IP")
+		f.IntVar(&o.neighbors, "neighbors", o.neighbors, "快测预算中用于高速 /20 网段的名额，0 关闭")
 		f.StringVar(&o.client.Binary, "bin", settings.Binary, "GoWay 客户端可执行文件")
 		f.StringVar(&keyFile, "key-file", "", "GoWay 密钥文件，默认读取 CFST_GOWAY_KEY 或 .cfst.key")
 		f.BoolVar(&open, "open", false, "仅用于服务端明确允许无密钥的情况")
@@ -89,14 +110,14 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 		f.StringVar(&o.target.Origin, "origin", settings.Origin, "VPS 上 cfst serve 直达 IP:端口")
 		f.StringVar(&o.target.URL, "url", "", "隧道出口后的 HTTPS 下载源（默认 OVH），与 -origin 互斥")
 		f.StringVar(&o.mode, "mode", "", "up / down / both，VPS 服务默认 both，外部下载源只测 down")
-		f.DurationVar(&o.target.Timeout, "timeout", 12*time.Second, "隧道建立与响应超时")
-		f.IntVar(&o.pool, "pool", 24, "进入串行快测的 IP 数，0 全选")
-		f.IntVar(&o.top, "top", 6, "含基准 IP 的深测名额")
-		f.IntVar(&o.quick, "qd", 3, "每个方向快测秒数")
-		f.IntVar(&o.duration, "dt", 10, "每个方向每轮深测秒数")
-		f.IntVar(&o.warm, "warmup", 2, "每次传输不计入统计的预热秒数")
-		f.IntVar(&o.rounds, "rounds", 3, "交错深测轮数")
-		f.StringVar(&o.out, "out", "cfst-results", "按批次保存结果的目录")
+		f.DurationVar(&o.target.Timeout, "timeout", o.target.Timeout, "隧道建立与响应超时")
+		f.IntVar(&o.pool, "pool", o.pool, "进入串行快测的 IP 数，0 全选")
+		f.IntVar(&o.top, "top", o.top, "含基准 IP 的深测名额")
+		f.IntVar(&o.quick, "qd", o.quick, "每个方向快测秒数")
+		f.IntVar(&o.duration, "dt", o.duration, "每个方向每轮深测秒数")
+		f.IntVar(&o.warm, "warmup", o.warm, "每次传输不计入统计的预热秒数")
+		f.IntVar(&o.rounds, "rounds", o.rounds, "交错深测轮数")
+		f.StringVar(&o.out, "out", o.out, "按批次保存结果的目录")
 	}
 	if err := f.Parse(args); err != nil {
 		return o, err
@@ -117,10 +138,14 @@ func parseOptions(check bool, args []string, settings localSettings) (options, e
 			o.compareIP = ""
 		}
 	}
+	return o.prepare(up, keyFile, open)
+}
+
+func (o options) prepare(up, keyFile string, open bool) (options, error) {
 	if err := o.validate(up); err != nil {
 		return o, err
 	}
-	if check {
+	if o.check {
 		return o, nil
 	}
 	if o.client.Binary == "" {

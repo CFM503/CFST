@@ -90,7 +90,11 @@ func (o options) run(ctx context.Context) error {
 		fmt.Printf("并发握手 %d，串行测速最多 %d 个，深测 %d 个 × %d 轮 × %ds，预热 %ds。\n", o.edge.Concurrency, pool, top, o.rounds, o.duration, o.warm)
 		fmt.Printf("满额传输 %d 秒（另计连接和重试），若均速 30 MiB/s 则约 %.1f GiB。按 Ctrl+C 停止。\n", seconds, float64(seconds)*30/1024)
 	}
+	progress := o.live.discovery("handshake", len(ips))
 	nodes, err := edge.Discover(ctx, o.edge, ips, func(n, ok int) {
+		if progress != nil {
+			progress(n, ok)
+		}
 		if n%16 == 0 || n == len(ips) {
 			fmt.Printf("握手 %d/%d，通过 %d\n", n, len(ips), ok)
 		}
@@ -128,7 +132,7 @@ func (o options) expand(ctx context.Context, r *report, ranked []ranking.Row, sl
 	}
 	r.Scanned = append(r.Scanned, ips...)
 	fmt.Printf("按快测结果复查高速 /20 网段，增加 %d 个握手候选。\n", len(ips))
-	nodes, err := discover(ctx, o.edge, ips, nil)
+	nodes, err := discover(ctx, o.edge, ips, o.live.discovery("expand", len(ips)))
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

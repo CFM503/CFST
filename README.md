@@ -1,6 +1,6 @@
-# CFST v4.0.1 · 为 GoWay 选择 Cloudflare IP
+# CFST v4.1.0 · 为 GoWay 选择 Cloudflare IP
 
-[下载 v4.0.1（Windows / Linux x64）](https://github.com/CFM503/CFST/releases/tag/v4.0.1)。v4 沿用 v3 的本机配置、密钥文件和测速结果格式。旧版独立 HTTP 综合评分、Web 控制台和 daemon 请使用 [v3 的 legacy 命令](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)。
+v4.1.0 提供本机 Web 控制台和命令行两种入口，沿用 v3 的本机配置、密钥文件和测速结果格式。[已发布版本（Windows / Linux x64）](https://github.com/CFM503/CFST/releases) · [v3 的旧版边缘测速与 daemon](https://github.com/CFM503/CFST/blob/v3.0.0/docs/legacy.md)
 
 CFST 用真实 GoWay 客户端比较候选 IP。它固定协议、端口、路径、Host、密钥和下载源，只替换 Cloudflare 入口。结果包括可以直接填回 GoWay 的连接参数、排名表和逐轮记录。程序不会改写正在运行的代理。
 
@@ -44,6 +44,21 @@ go build -trimpath -o .\CFST-windows-amd64.exe .
 无参数启动时优先读取可执行文件旁的配置和密钥，其他情况下从当前工作目录读取。两者均已加入 Git 忽略。只在可信目录运行，确认 `binary` 指向自己的客户端。当前 GoWay 通过子进程参数 `-k` 接收密钥，本机有进程查看权限的用户可能看到它。CFST 不在结果或控制台中输出密钥。
 
 可在 JSON 中增加 `"compare": "192.0.2.11"`，将上次表现好的 IP 固定加入候选。它通过握手后会优先进入快测，仍须按相同标准参加排名。指定 `-f` 或 `-max 1` 时忽略它。
+
+## Web 控制台
+
+在存放 `.cfst.local.json` 的目录启动控制台，然后打开 [http://127.0.0.1:9198/](http://127.0.0.1:9198/)。
+
+```powershell
+.\CFST-windows-amd64.exe web
+```
+
+也可以使用 `-web`。控制台仅监听本机回环地址。端口占用时可运行 `web -port 9200`，程序会拒绝使用 9192 和 9195。
+
+- **测速概览**显示最近一次完整排名和各次传输均速。点击「开始测速」后可查看握手、快测、扩探和深测进度。实时曲线保留最近 300 个隧道速率采样点，包含预热和协议开销。排名使用接收端有效吞吐量。
+- **参数设置**可调整上游地址、Host、对照 IP、筛选数量、时长、并发和历史复测。保存后在当前浏览器的下一次测速生效。GoWay 程序路径、加密方式和 VPS 测速服务 `origin` 从本机配置读取，密钥由本机进程读取。
+- **历史排名**读取 `cfst-results` 中最近 60 个有完整排名的 v3、v4 批次。每行的「复制参数」使用对应批次的协议、端口、路径和 Host，只复制 `-up` 和 `-fakehost`。缺少有效 `best.txt` 时仍可查看排名。
+- 同一个控制台一次运行一个任务。刷新或关闭页面后，测速会继续。重新打开可查看进度，点击「停止测速」可取消任务。在启动窗口按 Ctrl+C 可退出控制台。
 
 ## 测试的路径
 
